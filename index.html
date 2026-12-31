@@ -97,10 +97,16 @@ document.addEventListener('click', () => {
   try {
     const base = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
     const { FilesetResolver, HandLandmarker } = await import(base + '/vision_bundle.mjs');
-    const hands = await HandLandmarker.createFromOptions(await FilesetResolver.forVisionTasks(base + '/wasm'), {
-      baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task' },
-      runningMode: 'VIDEO', numHands: 1
+    const files = await FilesetResolver.forVisionTasks(base + '/wasm');
+    const make = delegate => HandLandmarker.createFromOptions(files, {
+      baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task', delegate },
+      runningMode: 'VIDEO', numHands: 1, minHandDetectionConfidence: 0.4, minTrackingConfidence: 0.4
     });
+    const hands = await make('GPU').catch(() => make('CPU'));
+    const ready = document.createElement('div');
+    ready.textContent = '✓ প্রস্তুত';
+    ready.style.cssText = 'position:fixed;top:70px;left:0;right:0;z-index:9;text-align:center;color:#fff;font:bold 18px sans-serif;text-shadow:0 1px 4px #000;pointer-events:none';
+    document.body.appendChild(ready); setTimeout(() => ready.remove(), 2000);
     let zones = [], over = -1, since = 0, done = -1;
     setInterval(() => {
       const video = document.querySelector('video');
@@ -112,8 +118,8 @@ document.addEventListener('click', () => {
       dot.style.display = location.search.includes('test') ? 'block' : 'none'; dot.style.left = x + 'px'; dot.style.top = y + 'px';
       const i = zones.findIndex(z => x >= z.left && x <= z.right && y >= z.top && y <= z.bottom);
       if (i !== over) { over = i; since = performance.now(); if (i < 0) done = -1; }
-      else if (i >= 0 && i !== done && performance.now() - since > 900) { done = i; openStory(PLACES[i]); }
-    }, 120);
+      else if (i >= 0 && i !== done && performance.now() - since > 450) { done = i; openStory(PLACES[i]); }
+    }, 70);
   } catch (e) { console.error(e); if (location.search.includes('test')) alert('আঙুল চেনা চালু হয়নি: ' + e.message); }
 })();
 </script>
