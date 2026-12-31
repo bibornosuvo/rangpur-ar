@@ -4,11 +4,31 @@
 <title>রংপুরের পথে</title>
 <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
-<a-scene mindar-image="imageTargetSrc: ./targets.mind?v=2"
-         vr-mode-ui="enabled: false"
-         device-orientation-permission-ui="enabled: false">
+<style>
+#pin{position:fixed;display:none;z-index:5;transform:translate(-50%,-50%);background:#c92a2a;color:#fff;border:3px solid #fff;border-radius:30px;padding:10px 16px;font:bold 16px sans-serif}
+#box{position:fixed;display:none;z-index:6;left:10px;right:10px;bottom:20px;background:#ffd60a;color:#111;border-radius:16px;padding:16px;font:16px/1.6 sans-serif}
+</style>
+<a-scene mindar-image="imageTargetSrc: ./targets.mind" xr-mode-ui="enabled: false" device-orientation-permission-ui="enabled: false">
   <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
-  <a-entity mindar-image-target="targetIndex: 0">
-    <a-plane color="red" opacity="0.4" width="1" height="0.682"></a-plane>
-  </a-entity>
+  <a-entity id="card" mindar-image-target="targetIndex: 0"></a-entity>
 </a-scene>
+<button id="pin">📍 তাজহাট</button>
+<div id="box" onclick="this.style.display='none'"><b>তাজহাট রাজবাড়ি</b><br>মুই তাজহাট রাজবাড়ি। মহারাজা গোপাল লাল রায় মোক বানাইছে। এলা মোর ভিতরোত জাদুঘর, একবার আসি দেখি যান বাহে!<br><small>বন্ধ করতে চাপুন</small></div>
+<script>
+const RATIO = 0.682, X = 71, Y = 17;   // পিনের জায়গা (শতকরা)
+const scene = document.querySelector('a-scene'), card = document.querySelector('#card');
+const pin = document.querySelector('#pin'), v = new AFRAME.THREE.Vector3();
+let found = false;
+card.addEventListener('targetFound', () => found = true);
+card.addEventListener('targetLost', () => found = false);
+pin.onclick = () => document.querySelector('#box').style.display = 'block';
+(function loop(){
+  requestAnimationFrame(loop);
+  pin.style.display = found ? 'block' : 'none';
+  if (!found) return;
+  v.set(X/100 - 0.5, (0.5 - Y/100) * RATIO, 0).applyMatrix4(card.object3D.matrixWorld).project(scene.camera);
+  const r = scene.canvas.getBoundingClientRect();
+  pin.style.left = r.left + (v.x + 1) / 2 * r.width + 'px';
+  pin.style.top  = r.top  + (1 - v.y) / 2 * r.height + 'px';
+})();
+</script>
