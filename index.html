@@ -5,30 +5,58 @@
 <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
 <style>
-#pin{position:fixed;display:none;z-index:5;transform:translate(-50%,-50%);background:#c92a2a;color:#fff;border:3px solid #fff;border-radius:30px;padding:10px 16px;font:bold 16px sans-serif}
-#box{position:fixed;display:none;z-index:6;left:10px;right:10px;bottom:20px;background:#ffd60a;color:#111;border-radius:16px;padding:16px;font:16px/1.6 sans-serif}
+#pin{position:fixed;display:none;z-index:5;transform:translate(-50%,-50%);border:0;background:transparent;-webkit-tap-highlight-color:transparent}
+#pin.test{border:3px dashed #00c853}
+#mic{position:fixed;top:14px;right:14px;z-index:7;border:0;border-radius:30px;padding:12px 16px;background:#ffd60a;font:bold 15px sans-serif}
+#box{position:fixed;display:none;z-index:6;left:10px;right:10px;bottom:20px;background:#ffd60a;color:#111;border-radius:16px;padding:16px;font:18px/1.6 sans-serif}
 </style>
 <a-scene mindar-image="imageTargetSrc: ./targets.mind" xr-mode-ui="enabled: false" device-orientation-permission-ui="enabled: false">
   <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
   <a-entity id="card" mindar-image-target="targetIndex: 0"></a-entity>
 </a-scene>
-<button id="pin">📍 তাজহাট</button>
-<div id="box" onclick="this.style.display='none'"><b>তাজহাট রাজবাড়ি</b><br>মুই তাজহাট রাজবাড়ি। মহারাজা গোপাল লাল রায় মোক বানাইছে। এলা মোর ভিতরোত জাদুঘর, একবার আসি দেখি যান বাহে!<br><small>বন্ধ করতে চাপুন</small></div>
+<button id="pin" aria-label="তাজহাট রাজবাড়ি"></button>
+<button id="mic">🎤 বলুন "রাজবাড়ি"</button>
+<audio id="voice" preload="auto"><source src="tajhat.mp3" type="audio/mpeg"><source src="tajhat.m4a" type="audio/mp4"></audio>
+<div id="box"><b>তাজহাট রাজবাড়ি</b><br><span id="story">মুই তাজহাট রাজবাড়ি। মহারাজা গোপাল লাল রায় মোক বানাইছে। এলা মোর ভিতরোত জাদুঘর, একবার আসি দেখি যান বাহে!</span><br><small>বন্ধ করতে চাপুন</small></div>
 <script>
-const RATIO = 0.682, X = 71, Y = 17;   // পিনের জায়গা (শতকরা)
-const scene = document.querySelector('a-scene'), card = document.querySelector('#card');
-const pin = document.querySelector('#pin'), v = new AFRAME.THREE.Vector3();
+const RATIO = 0.682, X = 73.3, Y = 20;   // রাজবাড়ির মাঝখান (শতকরা)
+const $ = s => document.querySelector(s);
+const scene = $('a-scene'), card = $('#card'), pin = $('#pin'), box = $('#box'), mic = $('#mic'), voice = $('#voice');
 let found = false;
+if (location.search.includes('test')) pin.classList.add('test');
+function stop(){ voice.pause(); if (window.speechSynthesis) speechSynthesis.cancel(); }
+function openStory(){
+  box.style.display = 'block'; stop(); voice.currentTime = 0;
+  voice.play().catch(() => {          // রেকর্ড না থাকলে ফোনের কণ্ঠ
+    if (!window.speechSynthesis) return;
+    const u = new SpeechSynthesisUtterance($('#story').textContent); u.lang = 'bn-BD'; speechSynthesis.speak(u);
+  });
+}
+pin.onclick = openStory;
+box.onclick = () => { box.style.display = 'none'; stop(); };
 card.addEventListener('targetFound', () => found = true);
 card.addEventListener('targetLost', () => found = false);
-pin.onclick = () => document.querySelector('#box').style.display = 'block';
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+if (!SR) mic.style.display = 'none';
+else mic.onclick = () => {
+  voice.muted = true;
+  voice.play().then(() => { voice.pause(); voice.muted = false; }).catch(() => voice.muted = false);
+  const rec = new SR(); rec.lang = 'bn-BD';
+  mic.textContent = '👂 শুনছি...';
+  const words = new RegExp('রাজবাড়ি|রাজবাড়ী|তাজহাট'.normalize('NFC'));
+  rec.onresult = e => { if (words.test(e.results[0][0].transcript.normalize('NFC'))) openStory(); };
+  rec.onend = () => mic.textContent = '🎤 বলুন "রাজবাড়ি"';
+  rec.start();
+};
+const at = (x, y) => new AFRAME.THREE.Vector3(x/100 - 0.5, (0.5 - y/100) * RATIO, 0).applyMatrix4(card.object3D.matrixWorld).project(scene.camera);
 (function loop(){
   requestAnimationFrame(loop);
   pin.style.display = found ? 'block' : 'none';
   if (!found) return;
-  v.set(X/100 - 0.5, (0.5 - Y/100) * RATIO, 0).applyMatrix4(card.object3D.matrixWorld).project(scene.camera);
-  const r = scene.canvas.getBoundingClientRect();
-  pin.style.left = r.left + (v.x + 1) / 2 * r.width + 'px';
-  pin.style.top  = r.top  + (1 - v.y) / 2 * r.height + 'px';
+  const r = scene.canvas.getBoundingClientRect(), c = at(X, Y), e = at(X + 25, Y);
+  const half = Math.hypot((e.x - c.x) * r.width, (e.y - c.y) * r.height) / 2;
+  pin.style.width = half * 2 + 'px'; pin.style.height = half * 0.72 + 'px';
+  pin.style.left = r.left + (c.x + 1) / 2 * r.width + 'px';
+  pin.style.top  = r.top  + (1 - c.y) / 2 * r.height + 'px';
 })();
 </script>
